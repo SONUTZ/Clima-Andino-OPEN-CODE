@@ -1,0 +1,76 @@
+{
+  "status": "completed",
+  "validation_type": "Fresh kernel and empty output directory; all cells executed sequentially using only official data and already-installed dependencies.",
+  "execution_started_utc": "2026-12-07T03:07:48.107029+00:00",
+  "execution_seconds": 1315.33,
+  "notebook_sha256": "1b541651628ab3909f69b1d52ed9619644810dbeae82e12d354c6692575a253c",
+  "code_cells_executed": 10,
+  "execution_counts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "cell_errors": 0,
+  "epochs": 25,
+  "best_epoch": 21,
+  "ridge_alpha": 1000.0,
+  "ridge_weight": 0.5,
+  "local_selection_score": 0.35821181535720825,
+  "official_data_sha256": {
+    "train.npz": "f5120b7a7cf5661e8e4143a726f2d22d13905d11d878afb60c8ff5cd02444844",
+    "test.npz": "97894492e5caae72e45b09f0d4d8bd87e03c12e5029f33d276b353870aa5c0bd",
+    "static.npz": "0e181ff372a9a33fdbbcede81da6ddd2da8208f15b94594d78d3f10464852165",
+    "sample_submission.csv": "507d20c815b09f253b43696dc611312355672f1552d2b313e940b32f7f0ca6a7"
+  },
+  "submission_rows": 646800,
+  "submission_columns": [
+    "id",
+    "RH",
+    "T",
+    "U",
+    "V"
+  ],
+  "official_id_order_matches": true,
+  "values_finite": true,
+  "rh_within_0_100": true,
+  "both_final_csv_identical": true,
+  "fresh_submission_sha256": "b2e1d13c358893ad4aa17678b4e0062bf687556190ec3419f84664b7be46ab62",
+  "previous_submission_sha256": "b2e1d13c358893ad4aa17678b4e0062bf687556190ec3419f84664b7be46ab62",
+  "csv_values_different_from_previous": 0,
+  "csv_max_absolute_difference_from_previous": 0.0,
+  "weights_comparison": {
+    "modelo.pt": {
+      "arrays_exactly_equal_to_active": true,
+      "max_abs_difference": 0.0,
+      "fresh_file_sha256": "d8fa056fcfc6e7c050411769f03081ecef4aaf24d0e20c9476bb75b8f7437fda",
+      "active_file_sha256": "d8fa056fcfc6e7c050411769f03081ecef4aaf24d0e20c9476bb75b8f7437fda"
+    },
+    "preprocesamiento.npz": {
+      "arrays_exactly_equal_to_active": true,
+      "max_abs_difference": 0.0,
+      "fresh_file_sha256": "346bbf892f621721d6fbf6429acc6ad67980e33955098deb54d4997569fef5d6",
+      "active_file_sha256": "346bbf892f621721d6fbf6429acc6ad67980e33955098deb54d4997569fef5d6"
+    },
+    "modelo_ridge.npz": {
+      "arrays_exactly_equal_to_active": true,
+      "max_abs_difference": 0.0,
+      "fresh_file_sha256": "1c29333baeadf39d0ea951038794e4d898ddc67dd3c57b36aaf7f81be5d6bfb8",
+      "active_file_sha256": "1c29333baeadf39d0ea951038794e4d898ddc67dd3c57b36aaf7f81be5d6bfb8"
+    }
+  },
+  "active_model_and_previous_csv_preserved": true,
+  "fresh_dependency_installation_tested": false,
+  "fresh_kaggle_or_colab_execution_tested": false,
+  "new_public_score_verified": false,
+  "notes": [
+    "Full execution performed locally on CPU with four threads. No new Kaggle submission was made.",
+    "Any differing CSV is a new candidate until evaluated in Kaggle; active model is unchanged."
+  ]
+}

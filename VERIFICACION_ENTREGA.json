@@ -15,12 +15,17 @@
   "public_score_user_reported": 0.44521,
   "model_id": "26c816a52a01be5fc6a702a91deb37175f7b707f120b84a552f6e836993267d2",
   "notebook": "train/submission_notebook.ipynb",
-  "notebook_source": "CNN + Ridge; original training plus executed added experiments",
-  "fresh_full_notebook_rerun_in_this_packaging": false,
+  "notebook_source": "CNN + Ridge; all ten code cells executed sequentially from scratch in a fresh local kernel",
+  "fresh_full_notebook_rerun_in_this_packaging": true,
   "fresh_dependency_installation_tested": false,
   "repository_publication": "public",
   "video_pitch": "pending",
   "official_delivery_form": "pending",
   "repository_url": "https://github.com/SONUTZ/Clima-Andino-OPEN-CODE",
-  "template_repository": "D4rkPatata/Hackathon-IA-PUCP-2026"
+  "template_repository": "D4rkPatata/Hackathon-IA-PUCP-2026",
+  "full_notebook_execution_environment": "Local CPU, fresh kernel and isolated output directory; existing dependencies",
+  "full_notebook_code_cells": 10,
+  "full_notebook_cell_errors": 0,
+  "fresh_submission_identical_to_previous": true,
+  "full_notebook_validation": "outputs/validacion_notebook_completa.json"
 }

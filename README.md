@@ -52,7 +52,7 @@ Tiempo medido del ensamble: 0.109 s de mediana para 24 horas en CPU/4 hilos, tra
 
 La CNN se entrena antes del 16/06/2024; se seleccionó la época 21. Ridge usa alpha 1.000 elegido con un corte anterior; el peso 50/50 se eligió en junio 16–30. Toda normalización y climatología usa solo el bloque de entrenamiento. Los huecos temporales se manejan por fecha, no por posición. No se emplearon etiquetas de test ni entradas de Open-Meteo para ajustar el modelo.
 
-El notebook se ejecutó en bloques: entrenamiento original y experimentos añadidos, con salidas guardadas. La entrega actual no afirma una segunda ejecución completa desde cero en un entorno recién instalado. Sí se verifican la carga desde la carpeta final, la demo y la equivalencia de los artefactos con el CSV. Distintas plataformas/versiones pueden introducir pequeñas diferencias numéricas.
+El notebook final se ejecutó de principio a fin en un kernel limpio y una carpeta aislada, usando únicamente los datos oficiales y las dependencias ya instaladas. Las diez celdas finalizaron sin errores e incluyeron las 25 épocas de entrenamiento, Ridge, selección de mezcla, exportación y recarga. Consulta `VALIDACION_NOTEBOOK.md` y `outputs/validacion_notebook_completa.json` para resultados, comparación con el envío previo y límites. No se afirma una instalación nueva de dependencias ni una nueva ejecución en Kaggle/Colab.
 
 ## Archivos principales
 
