@@ -1,0 +1,26 @@
+{
+  "cpu": "AMD64 Family 23 Model 160 Stepping 0, AuthenticAMD",
+  "logical_processors": 8,
+  "threads": 4,
+  "python": "3.12.14",
+  "load_seconds": 0.4220108999998047,
+  "inference_24h_seconds": [
+    0.10946810000041296,
+    0.12354659999982687,
+    0.10848019999957614
+  ],
+  "median_inference_24h_seconds": 0.10946810000041296,
+  "method": "Warm-up + tres repeticiones, sin descarga ni gr\u00e1fico; inferencia CPU del ensamble.",
+  "cnn_parameters": 143956,
+  "ridge_coefficients": 8780800,
+  "ridge_intercepts": 9800,
+  "package_bytes": 35237909,
+  "dependencies": {
+    "numpy": "2.5.5",
+    "pandas": "3.0.1",
+    "torch": "2.5.1+cpu",
+    "matplotlib": "3.11.2",
+    "requests": "2.34.2"
+  },
+  "portable_static_verified": true
+}

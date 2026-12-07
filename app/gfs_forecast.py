@@ -1,141 +1,104 @@
-"""
-Hackathon IA PUCP 2026 · Pronóstico GFS actual para tu producto.
-
-Descarga el pronóstico GFS más reciente desde Open-Meteo (gratis, sin API key) en el
-MISMO formato que el input X de la competencia:
-
-    X: (horas, 17, 13, 4)  ->  RH (%), T (K), U (m/s), V (m/s)
-    grilla 0.25°: lat -7.25 a -11.25 (fila 0 = norte), lon -79.0 a -76.0 (columna 0 = oeste)
-    times: 'YYYYMMDDHH' en UTC
-
-Uso:
-    from gfs_forecast import get_gfs_forecast, make_windows
-    X, times = get_gfs_forecast(forecast_hours=48)      # incluye 2 horas pasadas para la ventana t-2..t
-    Xw, tw = make_windows(X, times)                     # (horas, 3, 17, 13, 4) = [t-2, t-1, t]
-    Xp, tp = get_gfs_forecast(start_date="2026-07-01", end_date="2026-07-07")  # fechas pasadas
-    # ...normaliza igual que en tu entrenamiento y pásalo a tu modelo
-
-Requisitos: pip install numpy requests
-
-Límites del plan gratis de Open-Meteo: ~600 llamadas/min, 5,000/hora, 10,000/día.
-Cada descarga de la grilla completa cuenta como ~221 llamadas (una por punto).
-=> En tu producto, NO descargues en cada request del usuario: guarda el resultado
-   (cache) y refréscalo cada 1–6 horas. El GFS se actualiza 4 veces al día.
-
-Regla de la hackathon: esta función es SOLO para el producto (datos actuales).
-No la uses para bajar más data de entrenamiento ni para la submission de Kaggle.
-"""
+"""GFS público para el producto; nunca se usa para entrenar o enviar a Kaggle."""
 import json
+import logging
 import os
 import time
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
 import numpy as np
 import requests
 
-API = "https://api.open-meteo.com/v1/forecast"
-API_HIST = "https://historical-forecast-api.open-meteo.com/v1/forecast"
-HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m"
-VARS = ["RH", "T", "U", "V"]
+API='https://api.open-meteo.com/v1/forecast'
+API_HIST='https://historical-forecast-api.open-meteo.com/v1/forecast'
+HOURLY='temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m'
+LATS=np.round(np.arange(-7.25,-11.25001,-.25),2)
+LONS=np.round(np.arange(-79.,-75.99999,.25),2)
+VARS=['RH','T','U','V']
 
-LATS = np.round(np.arange(-7.25, -11.25 - 1e-9, -0.25), 2)  # 17, fila 0 = norte
-LONS = np.round(np.arange(-79.0, -76.0 + 1e-9, 0.25), 2)    # 13, columna 0 = oeste
-assert len(LATS) == 17 and len(LONS) == 13
+def _fetch_chunk(lats,lons,past_hours,forecast_hours,start_date=None,end_date=None,retries=3):
+    params={'latitude':','.join(map(str,lats)),'longitude':','.join(map(str,lons)),
+            'hourly':HOURLY,'models':'gfs_global','wind_speed_unit':'ms',
+            'temperature_unit':'celsius','timezone':'GMT'}
+    if start_date:
+        params.update(start_date=start_date,end_date=end_date or start_date)
+    else:
+        params.update(past_hours=past_hours,forecast_hours=forecast_hours)
+    for attempt in range(retries):
+        try:
+            r=requests.get(API_HIST if start_date else API,params=params,timeout=60)
+            if r.status_code==429 or r.status_code>=500:
+                if attempt+1<retries:
+                    time.sleep(min(30,5*(attempt+1)));continue
+            r.raise_for_status()
+            js=r.json()
+            if isinstance(js,dict) and js.get('error'):raise ValueError(js.get('reason','Error API'))
+            return js if isinstance(js,list) else [js]
+        except (requests.Timeout,requests.ConnectionError):
+            if attempt+1==retries:raise
+            time.sleep(2*(attempt+1))
+    raise RuntimeError('No se pudo obtener el GFS.')
 
+def _valid_arrays(X,times):
+    import pandas as pd
+    ts=pd.to_datetime(times,format='%Y%m%d%H')
+    if X.shape!=(len(times),17,13,4) or not len(times) or not np.isfinite(X).all():
+        raise ValueError('GFS vacío, no finito o con dimensiones incorrectas.')
+    if not ts.is_unique or not ts.is_monotonic_increasing:
+        raise ValueError('Horas GFS desordenadas o duplicadas.')
 
-def _fetch_chunk(lats, lons, past_hours, forecast_hours, start_date=None, end_date=None, retries=5):
-    params = {
-        "latitude": ",".join(str(a) for a in lats),
-        "longitude": ",".join(str(b) for b in lons),
-        "hourly": HOURLY,
-        "models": "gfs_global",
-        "wind_speed_unit": "ms",
-        "timezone": "GMT",
-    }
-    if start_date:   # fechas pasadas: archivo histórico del mismo pronóstico GFS
-        url = API_HIST
-        params.update(start_date=start_date, end_date=end_date or start_date)
-    else:            # pronóstico actual
-        url = API
-        params.update(past_hours=past_hours, forecast_hours=forecast_hours)
-    for intento in range(retries):
-        r = requests.get(url, params=params, timeout=60)
-        if r.status_code == 200:
-            js = r.json()
-            return js if isinstance(js, list) else [js]
-        if r.status_code == 429:  # límite de la API: espera y reintenta
-            time.sleep(30 * (intento + 1))
-            continue
-        r.raise_for_status()
-    raise RuntimeError("Open-Meteo no respondió después de varios intentos (¿límite de la API?).")
-
-
-def get_gfs_forecast(forecast_hours=48, past_hours=2, start_date=None, end_date=None,
-                     chunk=50, cache_path=None, cache_max_age_h=1.0):
-    """
-    Devuelve (X, times):
-      X     : np.ndarray float32 (H, 17, 13, 4) con RH (%), T (K), U, V (m/s)
-      times : np.ndarray str (H,) 'YYYYMMDDHH' en UTC
-
-    forecast_hours : horas hacia adelante desde ahora (máx. ~384).
-    past_hours     : horas pasadas incluidas (2 = suficiente para la ventana t-2, t-1, t).
-    start_date, end_date : 'YYYY-MM-DD'. Si se dan, descarga esas fechas PASADAS en vez del
-                     pronóstico actual (p. ej. para comparar en tu producto). Solo para el producto.
-    cache_path     : si se da (p. ej. 'gfs_cache.npz'), reusa la descarga si tiene menos de cache_max_age_h horas.
-    """
-    if cache_path and not start_date and os.path.exists(cache_path):
-        age_h = (time.time() - os.path.getmtime(cache_path)) / 3600
-        if age_h < cache_max_age_h:
-            d = np.load(cache_path)
-            return d["X"], d["times"]
-
-    LA, LO = np.meshgrid(LATS, LONS, indexing="ij")
-    pts = list(zip(LA.ravel().tolist(), LO.ravel().tolist()))
-    series, times = {}, None
-    for i in range(0, len(pts), chunk):
-        sub = pts[i:i + chunk]
-        js = _fetch_chunk([a for a, _ in sub], [b for _, b in sub], past_hours, forecast_hours,
-                          start_date, end_date)
-        if start_date and i + chunk < len(pts):
-            time.sleep(5)   # rangos largos pesan más en el límite de la API
-        for (a, b), j in zip(sub, js):
-            h = j["hourly"]
-            times = h["time"]
-            ws = np.array(h["wind_speed_10m"], dtype=float)
-            wd = np.deg2rad(np.array(h["wind_direction_10m"], dtype=float))
-            series[(a, b)] = np.stack([
-                np.array(h["relative_humidity_2m"], dtype=float),
-                np.array(h["temperature_2m"], dtype=float) + 273.15,   # °C -> K
-                -ws * np.sin(wd),                                       # U (oeste -> este)
-                -ws * np.cos(wd),                                       # V (sur -> norte)
-            ], axis=1)
-
-    X = np.stack([np.stack([series[(LATS[r], LONS[c])] for c in range(13)], axis=1)
-                  for r in range(17)], axis=1).astype(np.float32)       # (H, 17, 13, 4)
-    t = np.array([s.replace("-", "").replace("T", "")[:10] for s in times])
-
-    # Horas incompletas (pasa a veces en el último tramo del pronóstico): se descartan
-    ok = ~np.isnan(X).any(axis=(1, 2, 3))
-    X, t = X[ok], t[ok]
-
+def get_gfs_forecast(forecast_hours=48,past_hours=2,start_date=None,end_date=None,
+                     chunk=50,cache_path=None,cache_max_age_h=1.):
+    if not 1<=forecast_hours<=384 or past_hours<2 or not 1<=chunk<=50:
+        raise ValueError('Horizonte 1..384, pasado >=2 y chunk 1..50 requeridos.')
+    if end_date and not start_date:raise ValueError('end_date requiere start_date.')
+    signature=json.dumps({'version':2,'model':'gfs_global','hours':forecast_hours,
+                          'past':past_hours,'lats':LATS.tolist(),'lons':LONS.tolist()},sort_keys=True)
+    now=datetime.now(timezone.utc).replace(minute=0,second=0,microsecond=0)
+    if cache_path and not start_date and Path(cache_path).exists():
+        try:
+            age=(time.time()-Path(cache_path).stat().st_mtime)/3600
+            with np.load(cache_path,allow_pickle=False) as d:
+                X,t=d['X'],d['times']
+                valid_signature=str(d['signature'])==signature
+            _valid_arrays(X,t)
+            # Una caché fresca puede haber cruzado la hora: verificar cobertura también.
+            needed=[(now+timedelta(hours=h)).strftime('%Y%m%d%H') for h in range(-past_hours,forecast_hours)]
+            if valid_signature and 0<=age<cache_max_age_h and set(needed)<=set(t):
+                logging.info('GFS desde caché %s',cache_path);return X,t
+        except (OSError,ValueError,KeyError):
+            logging.warning('Caché inválida; se descargará nuevamente.')
+    pts=[(a,b) for a in LATS for b in LONS]
+    series=[];times=None
+    for i in range(0,len(pts),chunk):
+        sub=pts[i:i+chunk]
+        logging.info('Descargando puntos %s..%s de 221',i+1,i+len(sub))
+        js=_fetch_chunk([a for a,b in sub],[b for a,b in sub],past_hours,forecast_hours,start_date,end_date)
+        if len(js)!=len(sub):raise ValueError('La API devolvió un número incompleto de puntos.')
+        for j in js:
+            h=j['hourly'];u=j['hourly_units']
+            if j.get('utc_offset_seconds')!=0:raise ValueError('La API no devolvió UTC.')
+            if u['temperature_2m']!='°C' or u['wind_speed_10m']!='m/s' or u['relative_humidity_2m']!='%':
+                raise ValueError('Unidades inesperadas en Open-Meteo.')
+            if times is None:times=h['time']
+            if h['time']!=times:raise ValueError('Puntos GFS con horas no alineadas.')
+            ws=np.array(h['wind_speed_10m'],dtype=float)
+            wd=np.deg2rad(np.array(h['wind_direction_10m'],dtype=float))
+            series.append(np.stack([np.array(h['relative_humidity_2m'],dtype=float),
+                np.array(h['temperature_2m'],dtype=float)+273.15,-ws*np.sin(wd),-ws*np.cos(wd)],axis=-1))
+    X=np.stack(series,axis=1).reshape(-1,17,13,4).astype(np.float32)
+    t=np.array([s.replace('-','').replace('T','')[:10] for s in times])
+    ok=np.isfinite(X).all(axis=(1,2,3))
+    if not ok.all():logging.warning('Se descartaron %s horas incompletas.',int((~ok).sum()))
+    X,t=X[ok],t[ok];_valid_arrays(X,t)
     if cache_path and not start_date:
-        np.savez_compressed(cache_path, X=X, times=t)
-    return X, t
+        path=Path(cache_path);path.parent.mkdir(parents=True,exist_ok=True)
+        temp=path.with_suffix('.tmp')
+        with temp.open('wb') as f:np.savez_compressed(f,X=X,times=t,signature=np.array(signature))
+        os.replace(temp,path)
+    return X,t
 
-
-def make_windows(X, times, k=3):
-    """
-    Arma ventanas [t-(k-1), ..., t] como en el starter: (H, k, 17, 13, 4).
-    Las primeras horas repiten la más cercana disponible.
-    """
-    idx = np.arange(len(X))
-    win = np.stack([X[np.clip(idx - (k - 1 - j), 0, None)] for j in range(k)], axis=1)
-    return win, times
-
-
-if __name__ == "__main__":
-    X, t = get_gfs_forecast(forecast_hours=24)
-    print("X:", X.shape, "| desde", t[0], "hasta", t[-1], "UTC")
-    for c, v in enumerate(VARS):
-        print(f"  {v}: min {X[..., c].min():7.2f}  media {X[..., c].mean():7.2f}  max {X[..., c].max():7.2f}")
-    print("Ahora (UTC):", datetime.now(timezone.utc).strftime("%Y%m%d%H"))
+def make_windows(X,times,k=3):
+    """Misma política que entrenamiento: búsqueda por hora; si falta, se repite t."""
+    if k!=3:raise ValueError('El checkpoint requiere exactamente tres horas.')
+    from modelo_downscaling import ventanas
+    return ventanas(X,times),times

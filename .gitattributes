@@ -1,0 +1,2 @@
+# La verificación SHA256 conserva bytes, sin conversión de finales de línea.
+* -text

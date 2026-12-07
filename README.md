@@ -1,139 +1,91 @@
-# Hackathon IA PUCP 2026 · Repositorio base
+# Clima Andino · OPEN-CODE
 
-**DSC PUCP × Grupo de Inteligencia Artificial PUCP (IA-PUCP)**
+Pronóstico local experimental para explorar candidatos de helada en la Cordillera Blanca. Convierte GFS Global (17 × 13) en mapas RH/T/U/V de aproximadamente 3 km (70 × 35) con un ensamble **50 % CNN + 50 % Ridge**. El técnico agrario puede consultar coordenadas, mínima prevista, hora de mayor frío y evidencia horaria.
 
-Convierte el pronóstico global del clima (GFS, ~27 km) en mapas de alta resolución (3 km) de humedad, temperatura y viento para la Cordillera Blanca, y llévalo a un producto que le sirva a alguien real.
+**Equipo:** OPEN-CODE.  
+**Integrantes:** Grasiani Rosillo Huaman; Jorge Ruben Rodriguez Sobrino.  
+**Repositorio público:** [SONUTZ/Clima-Andino-OPEN-CODE](https://github.com/SONUTZ/Clima-Andino-OPEN-CODE).  
+**Video pitch:** pendiente de grabar/publicar (máximo cinco minutos).
 
-> **Lleva tu modelo más allá de la métrica.**
+## Ejecutar el producto local
 
-Este repositorio es la **plantilla de tu equipo**: tiene la estructura, el starter del modelo y un ejemplo de producto que ya corre. Las reglas completas están en las **bases** y el detalle de cómo participar, en la **Guía del participante**. Si hay una contradicción, prevalecen las bases.
-
-## 0. Crea el repositorio de tu equipo
-
-1. Arriba a la derecha, haz clic en **Use this template → Create a new repository**.
-2. Créalo en la cuenta de un integrante, **público**, con el nombre que quieran.
-3. Agrega a los demás integrantes como colaboradores (*Settings → Collaborators*).
-4. Clónalo y trabaja ahí. La URL de ese repositorio es tu entregable B.
-
-## Estructura
-
-```text
-├── README.md               ← esta guía (reemplázala por la de tu producto al final)
-├── REPORTE_PRODUCTO.md     ← reporte que completa tu equipo
-├── requirements.txt
-├── data/                   ← aquí bajas la data de Kaggle (no se sube a GitHub)
-├── train/
-│   └── starter_notebook.ipynb   ← de la data oficial al submission.csv (score ≈ 0.40)
-├── models/                 ← pesos de tu modelo final
-└── app/                    ← tu producto
-    ├── gfs_forecast.py     ← descarga el pronóstico GFS en el formato de tu modelo
-    └── ejemplo_producto.py ← ejemplo de punta a punta: GFS → modelo → alerta de heladas
-```
-
-## 1. Baja la data (desde Kaggle)
-
-La data **no está en este repositorio** (pesa más de lo que GitHub acepta). Bájala desde la pestaña *Data* de la competencia o con la API de Kaggle, desde la raíz del repositorio:
+Python **3.12**. Desde esta carpeta:
 
 ```bash
-pip install kaggle
-kaggle competitions download -c hackathon-ia-pucp-2026
-unzip hackathon-ia-pucp-2026.zip -d data/
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+python -m streamlit run app/interfaz.py --server.port 8505
 ```
 
-| Archivo | Contenido |
-|---|---|
-| `train.npz` | `X` (2935, 17, 13, 4) GFS · `Y` (2935, 70, 35, 4) WRF · `times` — 18 feb a 30 jun 2024 |
-| `test.npz` | `X` (792, 17, 13, 4) · `times` — 2 jul a 4 ago 2024 (sin `Y`: eso es lo que predices) |
-| `static.npz` | `dem` (70, 35) en metros y las coordenadas de ambas grillas |
-| `sample_submission.csv` | Formato de envío, lleno con la climatología (score 0) |
+En Linux/macOS activa el entorno con `source .venv/bin/activate`. La interfaz estará en http://127.0.0.1:8505.
 
-**Convenciones**
+La carpeta final incluye la demo histórica de 2024 y los pesos. **Para abrir la demo o inferir con GFS actual no necesitas la data de entrenamiento**: relieve y coordenadas se cargan del preprocesamiento exportado. La primera instalación requiere Internet; la actualización GFS también. En la interfaz selecciona Pronóstico descargado y pulsa Actualizar GFS para obtener un reporte vigente. No confundir la demo con el clima actual. La fuente puede tener límites o errores de red; la aplicación conserva el reporte disponible y muestra su fecha.
 
-- Variables, en este orden: `RH` (%), `T` (K), `U` (m/s), `V` (m/s).
-- GFS 17×13: **fila 0 = norte**. WRF y DEM 70×35: **fila 0 = sur**. Columna 0 = oeste en ambas.
-- `times` en formato `YYYYMMDDHH` y en **UTC** (hora de Perú = UTC − 5).
-- Valida con un corte temporal (por ejemplo, las últimas 2 semanas de junio). **Nunca** con un split aleatorio.
-
-## 2. Entrena tu modelo (`train/`)
+También puedes ejecutar:
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # en Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-jupyter notebook train/starter_notebook.ipynb
+python app/ejemplo_producto.py --horas 24
 ```
 
-El starter carga la data de `data/`, valida con la métrica oficial, entrena una CNN chica con el relieve, genera `submission.csv` y guarda los pesos en `models/modelo.pt`. También corre en Kaggle (pestaña *Code* de la competencia, con *GPU T4*) o en Google Colab.
+Los resultados nuevos se guardan en `app/salidas/actual`: mapa PNG, cubo horario NPZ, tabla de 2.450 celdas y resumen JSON. El umbral es estrictamente < 0 °C. Cada consulta de ubicación usa la celda más cercana y no representa una medición en la parcela.
 
-Úsalo como punto de partida: tu versión final debe quedar en `train/` como un **notebook reproducible** que, corrido de principio a fin solo con la data oficial, entrene tu modelo y genere el `submission.csv` de tu submission final.
+## Modelo y resultados
 
-## 3. Construye tu producto (`app/`)
+| Evaluación | CNN anterior | Ensamble activo |
+|---|---:|---:|
+| Score público comunicado por el usuario | 0,42789 | **0,44521** |
+| Score local de selección | 0,3377929 | **0,3582118** |
+| Precisión diaria de alertas frente a WRF | 90,18 % | 90,72 % |
+| Sensibilidad diaria frente a WRF | 69,99 % | 73,34 % |
 
-Tu producto usa **el mismo modelo** con el que compites en Kaggle, alimentado con el pronóstico GFS de Open-Meteo. Alrededor puedes agregar lo que quieras: LLMs, traducción, alertas, otras fuentes de datos.
+Las métricas locales son exploratorias: el periodo se usó para seleccionar el modelo. El score público no es porcentaje de alertas correctas. El privado está pendiente. En evaluación horaria la sensibilidad del ensamble baja ligeramente; se informa esa compensación en el reporte.
 
-```python
-from gfs_forecast import get_gfs_forecast, make_windows
+Tiempo medido del ensamble: 0.109 s de mediana para 24 horas en CPU/4 hilos, tras calentamiento y sin red/carga/gráficos. Ver `outputs/benchmark_entrega.json`.
 
-X, times = get_gfs_forecast(forecast_hours=48, cache_path="gfs_cache.npz")
-# X: (horas, 17, 13, 4) = RH (%), T (K), U, V (m/s) · times en UTC
-Xw, tw = make_windows(X, times)   # (horas, 3, 17, 13, 4) = [t-2, t-1, t]
-# normaliza igual que en tu entrenamiento y pásalo a tu modelo
+## Reproducir el entrenamiento y el envío
 
-# Fechas pasadas (opcional, solo para el producto):
-Xp, tp = get_gfs_forecast(start_date="2026-07-01", end_date="2026-07-07")
-```
+1. Obtén de la competencia oficial `train.npz`, `test.npz`, `static.npz` y `sample_submission.csv` y colócalos en `data/`. No se incluyen ni se publican en GitHub.
+2. Abre `train/submission_notebook.ipynb` en Kaggle o Colab con GPU, adjunta los datos oficiales y ejecuta todas las celdas. En VS Code local selecciona el kernel del entorno Python 3.12 con las dependencias instaladas.
+3. La última celda de Kaggle escribe `/kaggle/working/submission.csv` y `submission_mejorado.csv`. Primero reconstruye la CNN de 25 épocas y después Ridge y el ensamble. Todos los módulos necesarios para generar el CSV están incluidos en el notebook; no depende de rutas de este equipo.
+4. El archivo **`submission.csv`** que acompaña esta entrega es el envío mejorado de 646.800 filas, con hash `b2e1d13c358893ad4aa17678b4e0062bf687556190ec3419f84664b7be46ab62`. Es el contenido asociado al score 0,44521 comunicado por el usuario. Es el CSV, no el notebook, el que se envía al evaluador de Kaggle.
 
-Prueba el ejemplo de punta a punta (necesita `data/static.npz`):
+La CNN se entrena antes del 16/06/2024; se seleccionó la época 21. Ridge usa alpha 1.000 elegido con un corte anterior; el peso 50/50 se eligió en junio 16–30. Toda normalización y climatología usa solo el bloque de entrenamiento. Los huecos temporales se manejan por fecha, no por posición. No se emplearon etiquetas de test ni entradas de Open-Meteo para ajustar el modelo.
+
+El notebook se ejecutó en bloques: entrenamiento original y experimentos añadidos, con salidas guardadas. La entrega actual no afirma una segunda ejecución completa desde cero en un entorno recién instalado. Sí se verifican la carga desde la carpeta final, la demo y la equivalencia de los artefactos con el CSV. Distintas plataformas/versiones pueden introducir pequeñas diferencias numéricas.
+
+## Archivos principales
+
+- `REPORTE_PRODUCTO.md`: seis respuestas para el jurado, resultados y límites.
+- `train/submission_notebook.ipynb`: notebook final CNN + Ridge con el nombre requerido.
+- `models/candidato_ensemble/`: CNN, preprocesamiento, Ridge y configuración; `models/activo.json` identifica el paquete y sus hashes. Cada archivo es menor de 100 MB.
+- `app/interfaz.py`: Streamlit; `app/ejemplo_producto.py`: motor de mapas; `app/modelo_activo.py`: comprobación del paquete activo.
+- `outputs/evaluacion_alertas/REPORTE_ALERTAS.md`: matrices, métricas, mapas de errores y comparación con CNN/climatología.
+- `outputs/evaluacion_alertas/RESUMEN_PITCH.md`: resultados para el pitch.
+- `GUION_VIDEO.md`: recorrido propuesto para una demo de menos de cinco minutos.
+- `PENDIENTES_ENTREGA.md`: enlaces y trámites aún pendientes.
+
+## Verificación
 
 ```bash
-python app/ejemplo_producto.py
+python app/test_producto.py
+python app/test_evaluar_alertas.py
 ```
 
-Genera `app/salidas/alerta_heladas.png`. Luego reemplaza la función `predecir()` por tu modelo, cargando los pesos de `models/`, y construye tu producto sobre esa base (o reemplázalo por completo).
+Son once pruebas controladas de unidades, caché, horas, métricas y días de Perú, sin red ni datos oficiales. La regresión adicional `app/test_ensemble_integrado.py` requiere los datos oficiales y reportes actual/demo generados; compara con el CSV y utiliza tolerancia 0,0006 frente a los tres decimales exportados. El procedimiento y sus límites están documentados en la evidencia incluida.
 
-**Usa caché.** Cada descarga de la grilla completa cuenta como ~221 llamadas al plan gratis de Open-Meteo (5,000 por hora). Guarda el resultado y refréscalo cada 1 a 6 horas; no descargues en cada consulta del usuario.
+Para volver a evaluar alertas, con `data/train.npz` disponible:
 
-**Regla de datos:** `gfs_forecast.py` es solo para el producto. Para entrenar y para la submission de Kaggle solo se puede usar la data oficial de la competencia.
+```bash
+python app/evaluar_alertas.py
+```
 
-## 4. Lo que debe tener tu repositorio al entregar
+## Límites y fuentes
 
-- [ ] `README.md` reescrito para tu producto: qué hace y para quién, cómo instalarlo y ejecutarlo en pocos pasos, el link al video pitch y los integrantes del equipo.
-- [ ] **Un notebook reproducible de entrenamiento** en `train/` que, corrido de principio a fin solo con la data oficial, entrene tu modelo y genere el `submission.csv` de tu submission final. Fija las semillas, usa rutas relativas y déjalo con las salidas guardadas. Debe poder correr en Kaggle o Colab. Con nombre `submission_notebook.ipynb`
-- [ ] **Los pesos del modelo** en `models/`. Guarda solo los pesos, no el estado del optimizador. Si aun así pasan de 100 MB (el límite de GitHub), súbelos a Google Drive o Hugging Face, con acceso para cualquiera con el link, y pon el link en el README.
-- [ ] El código del producto en `app/`, que carga **esos mismos pesos**.
-- [ ] `requirements.txt` con las versiones de las librerías que usaste.
-- [ ] Ninguna clave de API en el código: usa variables de entorno.
-- [ ] `REPORTE_PRODUCTO.md` completo (ver abajo).
+Producto experimental de temperatura del aire a 2 m; no prueba daño agrícola ni sustituye avisos oficiales. No hay validación independiente con estaciones, agricultores o técnicos, ni por plazo de pronóstico. Los reportes señalan su periodo y la versión del modelo y bloquean resultados de otra versión. El score de julio–agosto de 2024 no demuestra desempeño operativo en diciembre de 2026.
 
-### El reporte del producto
+Datos y reglas: competencia Hackathon IA PUCP 2026 y documentación oficial entregada al equipo. Pronóstico del producto: [GFS de Open-Meteo](https://open-meteo.com/en/docs/gfs-api). Se preserva la atribución de la plantilla de DSC PUCP × Grupo IA-PUCP en `ORIGEN_PLANTILLA.md`. Las bases prevalecen ante cualquier discrepancia.
 
-Completa `REPORTE_PRODUCTO.md` respondiendo sus 6 preguntas, de forma breve:
+## Integridad y publicación
 
-1. ¿Qué modelo o arquitectura usaron?
-2. ¿Para quién es y qué problema le resuelve?
-3. ¿Cuál es la propuesta de valor del producto?
-4. ¿Por qué tu producto es diferente a algo usual?
-5. ¿Cómo usa el producto la salida de tu modelo?
-6. Limitaciones y próximos pasos.
-
-El jurado lo lee durante la preselección: es la forma más rápida de que entienda tu solución antes de ver el video.
-
-## Fechas clave (hora de Lima)
-
-| Hito | Fecha |
-|---|---|
-| Cierre de inscripciones | lun 7 dic, 23:59 |
-| **Cierre de Kaggle y entregables** | **mar 8 dic, 23:59** |
-| Anuncio de finalistas | jue 10 dic |
-| Final presencial | sáb 12 dic, 2:00–5:00 p. m., auditorio de FACI (PUCP) |
-
-## Referencia
-
-Carhuancho, C., Villanueva, E., Yarlequé, C., Principe, R. E., & Castromonte, M. (2025). *Generating high-resolution climate data in the Andes using artificial intelligence: A lightweight alternative to the WRF model.* Artificial Intelligence in Geosciences, 6, 100143. https://doi.org/10.1016/j.aiig.2025.100143
-
-La data de esta competencia fue reprocesada para el reto: no compares tus resultados con las métricas del paper.
-
-## Contacto
-
-DSC PUCP · dsc.pucp@gmail.com · Daniel Malca, organizador · daniel.malca@pucp.edu.pe
-
-Dudas sobre la data o las reglas: en el grupo de participantes.
+El ZIP incluye `submission.csv`; el repositorio Git lo omite por ser un archivo generado. Se puede regenerar con el notebook. Verifica el ZIP extraído con `python VERIFICAR_ENTREGA.py`; en el clon del repositorio usa `python VERIFICAR_ENTREGA.py --sin-submission`. Los hashes corresponden a esta versión de entrega: si reentrenas o modificas archivos, conserva otra versión y vuelve a verificar/promover el modelo antes de usarlo como activo. No basta copiar pesos nuevos sobre los existentes porque el control de integridad los bloqueará.

@@ -1,8 +1,5 @@
-# models/
+# Modelo activo CNN + Ridge
 
-Aquí van los **pesos de tu modelo final**: los mismos que generaron tu submission de Kaggle y que carga tu producto.
+Los cuatro archivos de `candidato_ensemble/` contienen la CNN, su preprocesamiento, los coeficientes/estadísticas Ridge y la mezcla 50/50. `activo.json` registra sus hashes y el CSV asociado al score público 0,44521 comunicado por el equipo. Todos los archivos pesan menos de 100 MB y están incluidos en Git normal.
 
-- Guarda solo los pesos, sin el estado del optimizador. Por ejemplo, en PyTorch: `torch.save(model.state_dict(), "models/modelo.pt")`.
-- Si aun así pasan de **100 MB** (el límite de GitHub), súbelos a Google Drive o Hugging Face, con acceso para cualquiera con el link, y pon el link en el README principal y aquí.
-
-Link a los pesos (solo si no están en esta carpeta): [pegar link]
+El producto usa `app/modelo_activo.py` y comprueba su integridad antes de inferir. El relieve necesario está dentro del preprocesamiento; no se requieren los datos oficiales para iniciar la demo o consultar GFS actual. Reentrenar exige registrar de nuevo la identidad del paquete antes de promoverlo.

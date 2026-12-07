@@ -1,0 +1,38 @@
+{
+  "origen": "demo_historica",
+  "generado_utc": "2026-12-07T01:29:28.905430+00:00",
+  "desde_utc": "2024070200",
+  "hasta_utc": "2024070223",
+  "desde_lima": "2024-07-01 19:00 -05:00",
+  "hasta_lima": "2024-07-02 18:00 -05:00",
+  "horas": 24,
+  "umbral_c": 0.0,
+  "celdas": 2450,
+  "celdas_candidatas": 311,
+  "porcentaje_celdas_candidatas": 12.693877551020408,
+  "temperatura_min_c": -7.96826171875,
+  "punto_mas_frio": {
+    "latitud": -9.37410831451416,
+    "longitud": -77.32228088378906,
+    "hora_lima": "2024-07-02 06:00 -05:00"
+  },
+  "rh_min": 14.011211395263672,
+  "rh_max": 100.0,
+  "modelo_sha256": "d8fa056fcfc6e7c050411769f03081ecef4aaf24d0e20c9476bb75b8f7437fda",
+  "preprocesamiento_sha256": "346bbf892f621721d6fbf6429acc6ad67980e33955098deb54d4997569fef5d6",
+  "modelo_id": "26c816a52a01be5fc6a702a91deb37175f7b707f120b84a552f6e836993267d2",
+  "modelo_familia": "CNN + Ridge",
+  "artefactos_sha256": {
+    "modelo.pt": "d8fa056fcfc6e7c050411769f03081ecef4aaf24d0e20c9476bb75b8f7437fda",
+    "preprocesamiento.npz": "346bbf892f621721d6fbf6429acc6ad67980e33955098deb54d4997569fef5d6",
+    "modelo_ridge.npz": "1c29333baeadf39d0ea951038794e4d898ddc67dd3c57b36aaf7f81be5d6bfb8",
+    "ensemble.json": "c1d6ba1bfbe102f90ac8a333505b84b4142223c9fe3b059bc9a09bb13b75809c"
+  },
+  "pesos_ensemble": {
+    "cnn": 0.5,
+    "ridge": 0.5
+  },
+  "score_publico": 0.44521,
+  "fuente_score": "Resultado comunicado por el usuario; no consultado en Kaggle",
+  "limitacion": "Pronóstico experimental; temperatura del aire a 2 m. No equivale a daño en cultivo ni reemplaza avisos oficiales. Modelo entrenado con WRF de febrero-junio de 2024; desempeño en otras estaciones sin validar."
+}

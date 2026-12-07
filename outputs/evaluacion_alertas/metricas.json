@@ -1,0 +1,89 @@
+{
+  "exploratory": true,
+  "reference": "WRF; no observaciones de campo",
+  "threshold_c": 0.0,
+  "operator": "<",
+  "period_utc": [
+    "2024061600",
+    "2024063023"
+  ],
+  "validation_hours": 336,
+  "complete_days_peru": [
+    "2024-06-16",
+    "2024-06-17",
+    "2024-06-18",
+    "2024-06-19",
+    "2024-06-20",
+    "2024-06-23",
+    "2024-06-24",
+    "2024-06-25",
+    "2024-06-26",
+    "2024-06-27",
+    "2024-06-28",
+    "2024-06-29"
+  ],
+  "excluded_days": [
+    {
+      "fecha_peru": "2024-06-15",
+      "horas_disponibles": 5
+    },
+    {
+      "fecha_peru": "2024-06-21",
+      "horas_disponibles": 19
+    },
+    {
+      "fecha_peru": "2024-06-22",
+      "horas_disponibles": 5
+    },
+    {
+      "fecha_peru": "2024-06-30",
+      "horas_disponibles": 19
+    }
+  ],
+  "hourly": {
+    "TP": 18733,
+    "FP": 3217,
+    "FN": 13497,
+    "TN": 787753,
+    "N": 823200,
+    "precision": 0.8534396355353076,
+    "sensibilidad": 0.5812286689419796,
+    "f1": 0.6915097822074566,
+    "tasa_falsos_positivos": 0.004067158046449296,
+    "fraccion_alertas_falsas": 0.14656036446469248,
+    "prevalencia": 0.03915208940719145
+  },
+  "daily": {
+    "TP": 3128,
+    "FP": 320,
+    "FN": 1137,
+    "TN": 24815,
+    "N": 29400,
+    "precision": 0.9071925754060325,
+    "sensibilidad": 0.733411488862837,
+    "f1": 0.8110981459872941,
+    "tasa_falsos_positivos": 0.012731251243286255,
+    "fraccion_alertas_falsas": 0.09280742459396751,
+    "prevalencia": 0.14506802721088435
+  },
+  "near_zero_reference_2C": {
+    "N": 101397,
+    "mae_c": 0.7936522706741894,
+    "rmse_c": 1.0445808832405454,
+    "sesgo_c": 0.5990713546453312
+  },
+  "model_id": "26c816a52a01be5fc6a702a91deb37175f7b707f120b84a552f6e836993267d2",
+  "artifacts_sha256": {
+    "modelo.pt": "d8fa056fcfc6e7c050411769f03081ecef4aaf24d0e20c9476bb75b8f7437fda",
+    "preprocesamiento.npz": "346bbf892f621721d6fbf6429acc6ad67980e33955098deb54d4997569fef5d6",
+    "modelo_ridge.npz": "1c29333baeadf39d0ea951038794e4d898ddc67dd3c57b36aaf7f81be5d6bfb8",
+    "ensemble.json": "c1d6ba1bfbe102f90ac8a333505b84b4142223c9fe3b059bc9a09bb13b75809c"
+  },
+  "train_npz_sha256": "f5120b7a7cf5661e8e4143a726f2d22d13905d11d878afb60c8ff5cd02444844",
+  "limitations": [
+    "Periodo reutilizado para seleccionar checkpoint y mezcla; no evaluación independiente.",
+    "Celdas y horas correlacionadas; los conteos no son observaciones independientes.",
+    "Días completos locales, no ventanas móviles ni evaluación por plazo de emisión del pronóstico.",
+    "Temperatura del aire bajo 0 °C no demuestra daño agrícola ni helada observada."
+  ]
+}

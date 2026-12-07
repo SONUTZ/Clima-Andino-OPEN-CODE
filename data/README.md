@@ -1,20 +1,3 @@
-# data/
+# Datos oficiales para reproducir entrenamiento/evaluación
 
-Aquí va la data de la competencia. **No se sube a GitHub** (está en el `.gitignore`).
-
-Bájala de la pestaña *Data* de la competencia en Kaggle o con la API, desde la raíz del repositorio:
-
-```bash
-kaggle competitions download -c hackathon-ia-pucp-2026
-unzip hackathon-ia-pucp-2026.zip -d data/
-```
-
-Debe quedar así:
-
-```text
-data/
-├── train.npz
-├── test.npz
-├── static.npz
-└── sample_submission.csv
-```
+Obtén train.npz, test.npz, static.npz y sample_submission.csv de la competencia y colócalos aquí. No se incluyen ni se suben a GitHub. La aplicación usa los pesos y el relieve exportado; la demo y el pronóstico actual no requieren esta carpeta de datos.

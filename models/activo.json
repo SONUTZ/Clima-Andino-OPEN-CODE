@@ -1,0 +1,18 @@
+{
+  "family": "CNN + Ridge",
+  "package": "candidato_ensemble",
+  "model_id": "26c816a52a01be5fc6a702a91deb37175f7b707f120b84a552f6e836993267d2",
+  "artifacts_sha256": {
+    "modelo.pt": "d8fa056fcfc6e7c050411769f03081ecef4aaf24d0e20c9476bb75b8f7437fda",
+    "preprocesamiento.npz": "346bbf892f621721d6fbf6429acc6ad67980e33955098deb54d4997569fef5d6",
+    "modelo_ridge.npz": "1c29333baeadf39d0ea951038794e4d898ddc67dd3c57b36aaf7f81be5d6bfb8",
+    "ensemble.json": "c1d6ba1bfbe102f90ac8a333505b84b4142223c9fe3b059bc9a09bb13b75809c"
+  },
+  "public_score": 0.44521,
+  "score_source": "Resultado comunicado por el usuario; no consultado en Kaggle",
+  "submission_sha256": "b2e1d13c358893ad4aa17678b4e0062bf687556190ec3419f84664b7be46ab62",
+  "weights": {
+    "cnn": 0.5,
+    "ridge": 0.5
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "source": "Comunicado por el usuario; no consultado en Kaggle",
+  "fecha_registro": "2026-12-06",
+  "baseline_cnn": 0.42789,
+  "ensemble": 0.44521,
+  "active_model_id": "26c816a52a01be5fc6a702a91deb37175f7b707f120b84a552f6e836993267d2",
+  "submission_sha256": "b2e1d13c358893ad4aa17678b4e0062bf687556190ec3419f84664b7be46ab62"
+}

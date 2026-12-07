@@ -1,0 +1,26 @@
+{
+  "ridge_weight": 0.5,
+  "cnn_weight": 0.5,
+  "validation": {
+    "ridge_weight": 0.5,
+    "score": 0.35821181535720825,
+    "rmse_RH": 9.32351016998291,
+    "rmse_T": 0.9338886737823486,
+    "rmse_U": 1.6770710945129395,
+    "rmse_V": 1.5910812616348267
+  },
+  "baseline_validation": {
+    "ridge_weight": 0.0,
+    "score": 0.33779293298721313,
+    "rmse_RH": 9.913599967956543,
+    "rmse_T": 0.9734493494033813,
+    "rmse_U": 1.7187182903289795,
+    "rmse_V": 1.609007716178894
+  },
+  "public_score_candidate": null,
+  "selection": "Pesos elegidos en validación junio 16-30; mejora exploratoria, no evaluación independiente.",
+  "training": "Ambas ramas entrenadas solo con horas anteriores a junio 16; alpha Ridge seleccionado en junio 1-15.",
+  "submission_sha256": "b2e1d13c358893ad4aa17678b4e0062bf687556190ec3419f84664b7be46ab62",
+  "cnn_sha256": "d8fa056fcfc6e7c050411769f03081ecef4aaf24d0e20c9476bb75b8f7437fda",
+  "ridge_sha256": "1c29333baeadf39d0ea951038794e4d898ddc67dd3c57b36aaf7f81be5d6bfb8"
+}

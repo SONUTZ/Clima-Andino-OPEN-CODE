@@ -1,0 +1,15 @@
+{
+  "rows": 646800,
+  "prediction_values": 2587200,
+  "max_abs_difference_from_export": 0.0005402832031222715,
+  "absolute_tolerance": 0.0006,
+  "rounded_values_differing": 139,
+  "model_id": "26c816a52a01be5fc6a702a91deb37175f7b707f120b84a552f6e836993267d2",
+  "reason": "CSV redondeado a tres decimales; comparaci?n contra valores float32 sin redondear.",
+  "tests_passed": 10,
+  "live_forecast_hours": 24,
+  "ui_actual_and_demo_passed": true,
+  "stale_report_blocked": true,
+  "altered_artifact_blocked": true,
+  "public_score_user_reported": 0.44521
+}

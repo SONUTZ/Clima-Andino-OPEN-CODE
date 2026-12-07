@@ -1,0 +1,9 @@
+{
+  "controlled_unit_tests_passed": 5,
+  "cell_counts_match": true,
+  "daily_counts_match": true,
+  "complete_and_excluded_hours_match": true,
+  "submissions_and_weights_preserved": true,
+  "model_id": "26c816a52a01be5fc6a702a91deb37175f7b707f120b84a552f6e836993267d2",
+  "exploratory": true
+}

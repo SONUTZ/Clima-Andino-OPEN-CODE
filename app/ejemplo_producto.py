@@ -1,163 +1,131 @@
-"""
-Hackathon IA PUCP 2026 · Ejemplo mínimo de producto, de punta a punta.
-
-    GFS actual (Open-Meteo)  ->  tu modelo de downscaling  ->  algo útil para un usuario
-
-Este ejemplo hace un "alerta de heladas" muy simple para las próximas 24 horas:
-  1. Descarga el pronóstico GFS actual con gfs_forecast.py (grilla 17x13).
-  2. Lo pasa por `predecir()`, que devuelve mapas de 3 km (70x35) de RH, T, U, V.
-  3. Marca las zonas donde la temperatura baja de 0 °C y guarda un mapa en salidas/.
-
-IMPORTANTE: `predecir()` trae un MODELO DE RELLENO (interpolación + corrección por
-altura), solo para que el ejemplo corra. NO es un modelo válido para la hackathon.
-Reemplázalo por TU modelo de Kaggle, con los mismos pesos de tu submission final.
-
-Uso:
-    pip install -r requirements.txt
-    python app/ejemplo_producto.py
-    python app/ejemplo_producto.py --desde 2026-07-01 --hasta 2026-07-02   # fechas pasadas
-
-Por defecto lee data/static.npz (se baja de la competencia en Kaggle, pestaña Data)
-y guarda el mapa en app/salidas/.
-"""
+"""GFS -> checkpoint de Kaggle -> mapas y candidatos de helada. Sin reentrenar."""
 import argparse
-import os
+import hashlib
+import json
+import logging
+from datetime import datetime,timedelta,timezone
 from pathlib import Path
-from datetime import datetime, timedelta
-
 import numpy as np
+import pandas as pd
+import torch
+from gfs_forecast import get_gfs_forecast
+from modelo_activo import cargar_modelo, identidad_modelo
 
-from gfs_forecast import LATS as GFS_LATS, LONS as GFS_LONS, get_gfs_forecast, make_windows
+APP=Path(__file__).resolve().parent
+RAIZ=APP.parent
+LIMA=timezone(timedelta(hours=-5))
+LIMITACION='Pronóstico experimental; temperatura del aire a 2 m. No equivale a daño en cultivo ni reemplaza avisos oficiales. Modelo entrenado con WRF de febrero-junio de 2024; desempeño en otras estaciones sin validar.'
 
-VARS = ["RH", "T", "U", "V"]
-APP = Path(__file__).resolve().parent          # carpeta app/
-RAIZ = APP.parent                                # raíz del repositorio
-
-
-# ---------------------------------------------------------------------------
-# 1. TU MODELO VA AQUÍ
-# ---------------------------------------------------------------------------
-def predecir(Xw, static):
-    """
-    Entrada:
-      Xw     : (N, 3, 17, 13, 4) ventanas [t-2, t-1, t] del GFS, en unidades físicas
-               (RH %, T K, U m/s, V m/s). Fila 0 = norte.
-      static : contenido de static.npz (dem, wrf_lats, wrf_lons, ...)
-    Salida:
-      Y      : (N, 70, 35, 4) mapas a 3 km, mismas unidades. FILA 0 = SUR (como en Kaggle).
-
-    Reemplaza este cuerpo por tu modelo. Ejemplo con PyTorch:
-        modelo = MiRed(); modelo.load_state_dict(torch.load("models/mi_modelo.pt"))
-        Xn = normalizar(Xw)            # igual que en tu entrenamiento
-        Y = desnormalizar(modelo(Xn))  # (N, 70, 35, 4)
-    """
-    # --- MODELO DE RELLENO (no usar en la entrega) ---
-    Xt = Xw[:, -1]                                        # solo la hora t
-    Y = _interpolar_a_wrf(Xt, static["wrf_lats"], static["wrf_lons"])
-    dem = static["dem"].astype(np.float32)
-    dem_suave = _suavizar(dem, k=9)                       # relieve "visto" a baja resolución
-    Y[..., 1] -= 0.0065 * (dem - dem_suave)               # T baja ~6.5 °C por km extra de altura
-    return Y
-
-
-# ---------------------------------------------------------------------------
-# 2. LO QUE EL PRODUCTO HACE CON LA SALIDA DEL MODELO
-# ---------------------------------------------------------------------------
-def alerta_heladas(Y, times, umbral_c=0.0):
-    """Para cada píxel: ¿habrá helada en el periodo? y la hora (Lima) de la mínima."""
-    T_c = Y[..., 1] - 273.15                               # (N, 70, 35)
-    tmin = T_c.min(axis=0)
-    hora_min = np.asarray(times)[T_c.argmin(axis=0)]
-    helada = tmin < umbral_c
-    return tmin, hora_min, helada
-
+def cargar_static(path=None):
+    """El relieve y las coordenadas forman parte del preprocesamiento exportado."""
+    if path is None:
+        identity=identidad_modelo()
+        path=RAIZ/'models'/identity['package']/'preprocesamiento.npz'
+    with np.load(path,allow_pickle=False) as d:
+        return {k:d[k] for k in ['dem','wrf_lats','wrf_lons']}
 
 def a_hora_lima(t_utc):
-    return (datetime.strptime(str(t_utc), "%Y%m%d%H") - timedelta(hours=5)).strftime("%a %d/%m %H:00")
+    return datetime.strptime(str(t_utc),'%Y%m%d%H').replace(tzinfo=timezone.utc).astimezone(LIMA).strftime('%Y-%m-%d %H:00 -05:00')
 
+def predecir(X,times,models=None):
+    """Entradas físicas (N,17,13,4), fila 0 norte. Salida (N,70,35,4), fila 0 sur."""
+    return cargar_modelo(models).predecir(X,times)
 
-def guardar_mapa(tmin, helada, static, titulo, ruta):
+def alerta_heladas(Y,times,umbral_c=0.):
+    if Y.shape!=(len(times),70,35,4) or not len(times) or not np.isfinite(Y).all():
+        raise ValueError('Salida vacía o inválida para generar alertas.')
+    if not np.isfinite(umbral_c):raise ValueError('El umbral debe ser finito.')
+    T=Y[...,1]-273.15
+    return T.min(axis=0),np.asarray(times)[T.argmin(axis=0)],T.min(axis=0)<umbral_c
+
+def seleccionar_horas(times,inicio,horas):
+    expected=pd.date_range(inicio,periods=horas,freq='h')
+    requested=expected.strftime('%Y%m%d%H').to_numpy()
+    if not set(requested)<=set(times):raise ValueError('El GFS no cubre todas las horas solicitadas; no se emite un reporte parcial.')
+    return np.isin(times,requested)
+
+def validar_grilla(static,prepro):
+    for k in ['wrf_lats','wrf_lons','dem']:
+        if static[k].shape!=prepro[k].shape or not np.allclose(static[k],prepro[k],atol=1e-5,rtol=0):
+            raise ValueError('La grilla/relieve no coincide con el checkpoint: '+k)
+
+def guardar_mapa(tmin,helada,static,titulo,ruta):
     import matplotlib
-    matplotlib.use("Agg")
+    matplotlib.use('Agg')
     import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+    lats,lons=static['wrf_lats'],static['wrf_lons']
+    fig,ax=plt.subplots(1,2,figsize=(11,7),layout='constrained')
+    im=ax[0].pcolormesh(lons,lats,tmin,shading='nearest',cmap='coolwarm')
+    fig.colorbar(im,ax=ax[0],shrink=.7,label='°C')
+    ax[0].set_title('Temperatura mínima prevista')
+    ax[1].pcolormesh(lons,lats,static['dem'],shading='nearest',cmap='gray')
+    ax[1].pcolormesh(lons,lats,np.ma.masked_where(~helada,np.ones_like(tmin)),
+                     shading='nearest',cmap=matplotlib.colors.ListedColormap(['#298dec']),vmin=0,vmax=1,alpha=.65)
+    ax[1].legend(handles=[Patch(color='#298dec',label='Bajo el umbral')],loc='lower left')
+    ax[1].set_title('Celdas candidatas sobre el relieve')
+    for a in ax:a.set(xlabel='Longitud',ylabel='Latitud',aspect='equal')
+    fig.suptitle(titulo,fontsize=11)
+    fig.savefig(ruta,dpi=140);plt.close(fig)
 
-    lats, lons = static["wrf_lats"], static["wrf_lons"]
-    ext = [lons.min(), lons.max(), lats.min(), lats.max()]
-    fig, ax = plt.subplots(1, 2, figsize=(9, 8), constrained_layout=True)
-    im = ax[0].imshow(tmin, origin="lower", extent=ext, cmap="coolwarm")   # origin=lower: fila 0 = sur
-    ax[0].set_title("Temperatura mínima (°C)")
-    fig.colorbar(im, ax=ax[0], shrink=0.7)
-    ax[1].imshow(static["dem"], origin="lower", extent=ext, cmap="gray")
-    ax[1].contourf(np.linspace(ext[0], ext[1], tmin.shape[1]), np.linspace(ext[2], ext[3], tmin.shape[0]),
-                   helada.astype(float), levels=[0.5, 1.5], colors=["#4aa3ff"], alpha=0.6)
-    ax[1].set_title("Zonas con helada (azul) sobre el relieve")
-    for a in ax:
-        a.set_xlabel("Longitud"); a.set_ylabel("Latitud")
-    fig.suptitle(titulo)
-    fig.savefig(ruta, dpi=130)
-    plt.close(fig)
-
-
-# ---------------------------------------------------------------------------
-# Utilidades
-# ---------------------------------------------------------------------------
-def _interpolar_a_wrf(Xt, wrf_lats, wrf_lons):
-    """Bilineal por coordenadas: (N, 17, 13, 4) GFS -> (N, 70, 35, 4) WRF (fila 0 = sur)."""
-    lat_g = GFS_LATS[::-1]                     # pasar a sur -> norte (creciente)
-    Xs = Xt[:, ::-1]
-    fi = np.interp(wrf_lats, lat_g, np.arange(len(lat_g)))
-    fj = np.interp(wrf_lons, GFS_LONS, np.arange(len(GFS_LONS)))
-    i0 = np.clip(np.floor(fi).astype(int), 0, len(lat_g) - 2); di = (fi - i0)[None, :, None, None]
-    j0 = np.clip(np.floor(fj).astype(int), 0, len(GFS_LONS) - 2); dj = (fj - j0)[None, None, :, None]
-    A = Xs[:, i0][:, :, j0]; B = Xs[:, i0][:, :, j0 + 1]
-    C = Xs[:, i0 + 1][:, :, j0]; D = Xs[:, i0 + 1][:, :, j0 + 1]
-    return ((A * (1 - dj) + B * dj) * (1 - di) + (C * (1 - dj) + D * dj) * di).astype(np.float32)
-
-
-def _suavizar(a, k=9):
-    p = k // 2
-    ap = np.pad(a, p, mode="edge")
-    out = np.zeros_like(a, dtype=np.float32)
-    for di in range(k):
-        for dj in range(k):
-            out += ap[di:di + a.shape[0], dj:dj + a.shape[1]]
-    return out / (k * k)
-
+def generar_producto(X,times,static,models,salida,inicio,horas,origen,umbral=0.):
+    identity=identidad_modelo(models)
+    predictor=cargar_modelo(models);validar_grilla(static,predictor.cnn.p)
+    # Construir contexto con TODO el GFS antes de seleccionar el horizonte futuro.
+    Y=predictor.predecir(X,times)
+    selected=seleccionar_horas(times,inicio,horas)
+    Y=Y[selected];t=np.asarray(times)[selected]
+    tmin,hora_min,helada=alerta_heladas(Y,t,umbral)
+    salida=Path(salida);salida.mkdir(parents=True,exist_ok=True)
+    lat,lon=np.meshgrid(static['wrf_lats'],static['wrf_lons'],indexing='ij')
+    row,col=np.indices(tmin.shape)
+    table=pd.DataFrame({'fila':row.ravel(),'columna':col.ravel(),'latitud':lat.ravel(),
+        'longitud':lon.ravel(),'elevacion_m':static['dem'].ravel(),'temperatura_min_c':tmin.ravel(),
+        'hora_min_utc':hora_min.ravel(),'hora_min_lima':[a_hora_lima(h) for h in hora_min.ravel()],
+        'candidato_helada':helada.ravel()})
+    table.to_csv(salida/'celdas.csv',index=False)
+    np.savez_compressed(salida/'pronostico_3km.npz',Y=Y,times=t,wrf_lats=static['wrf_lats'],wrf_lons=static['wrf_lons'])
+    i,j=np.unravel_index(tmin.argmin(),tmin.shape)
+    summary={'origen':origen,'generado_utc':datetime.now(timezone.utc).isoformat(),
+        'desde_utc':str(t[0]),'hasta_utc':str(t[-1]),'desde_lima':a_hora_lima(t[0]),'hasta_lima':a_hora_lima(t[-1]),
+        'horas':len(t),'umbral_c':umbral,'celdas':2450,'celdas_candidatas':int(helada.sum()),
+        'porcentaje_celdas_candidatas':float(helada.mean()*100),'temperatura_min_c':float(tmin[i,j]),
+        'punto_mas_frio':{'latitud':float(lat[i,j]),'longitud':float(lon[i,j]),'hora_lima':a_hora_lima(hora_min[i,j])},
+        'rh_min':float(Y[...,0].min()),'rh_max':float(Y[...,0].max()),
+        'modelo_sha256':identity['artifacts_sha256']['modelo.pt'],
+        'preprocesamiento_sha256':identity['artifacts_sha256']['preprocesamiento.npz'],
+        'modelo_id':identity['model_id'],'modelo_familia':identity['family'],
+        'artefactos_sha256':identity['artifacts_sha256'],'pesos_ensemble':identity['weights'],
+        'score_publico':identity['public_score'],'fuente_score':identity['score_source'],
+        'limitacion':LIMITACION}
+    (salida/'resumen.json').write_text(json.dumps(summary,indent=2,ensure_ascii=False),encoding='utf-8')
+    titulo=f"{'DEMO HISTÓRICA' if origen=='demo_historica' else 'GFS + CNN + Ridge'} | {a_hora_lima(t[0])[:16]} a {a_hora_lima(t[-1])[:16]} (Lima)\nUmbral < {umbral:g} °C · pronóstico experimental"
+    guardar_mapa(tmin,helada,static,titulo,salida/'alerta_heladas.png')
+    print(json.dumps(summary,indent=2,ensure_ascii=False))
+    return summary
 
 def main():
-    ap = argparse.ArgumentParser(description="Ejemplo de producto: alerta de heladas")
-    ap.add_argument("--static", default=str(RAIZ / "data" / "static.npz"), help="ruta a static.npz (de Kaggle)")
-    ap.add_argument("--horas", type=int, default=24, help="horas de pronóstico hacia adelante")
-    ap.add_argument("--desde", help="fecha pasada YYYY-MM-DD (opcional)")
-    ap.add_argument("--hasta", help="fecha pasada YYYY-MM-DD (opcional)")
-    a = ap.parse_args()
-
-    if not os.path.exists(a.static):
-        raise SystemExit(f"No encuentro {a.static}. Baja la data de Kaggle a la carpeta data/ (ver README).")
-    static = dict(np.load(a.static))
-    if a.desde:
-        X, times = get_gfs_forecast(start_date=a.desde, end_date=a.hasta or a.desde)
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--static',type=Path,default=None,help='Relieve alternativo; por defecto usa el del modelo.')
+    ap.add_argument('--models',type=Path,default=RAIZ/'models/candidato_ensemble')
+    ap.add_argument('--salida',type=Path,default=APP/'salidas/actual')
+    ap.add_argument('--horas',type=int,default=24)
+    ap.add_argument('--umbral',type=float,default=0.)
+    ap.add_argument('--entrada',type=Path,help='NPZ offline con X y times; se rotula demo histórica.')
+    a=ap.parse_args()
+    if not 1<=a.horas<=383:ap.error('horas debe estar entre 1 y 383')
+    torch.set_num_threads(min(4,__import__('os').cpu_count() or 1))
+    logging.basicConfig(level=logging.INFO,format='%(levelname)s: %(message)s')
+    static=cargar_static(a.static)
+    if a.entrada:
+        with np.load(a.entrada,allow_pickle=False) as d:X,t=d['X'],d['times']
+        # Limitar solo el contexto de la demo; la descarga real conserva sus dos horas previas.
+        X,t=X[:a.horas],t[:a.horas]
+        inicio=pd.to_datetime(str(t[0]),format='%Y%m%d%H',utc=True);origen='demo_historica'
     else:
-        X, times = get_gfs_forecast(forecast_hours=a.horas, cache_path=str(APP / "gfs_cache.npz"))
-    Xw, times = make_windows(X, times)
-    Y = predecir(Xw, static)
-    assert Y.shape[1:] == (70, 35, 4), f"predecir() debe devolver (N, 70, 35, 4), devolvió {Y.shape}"
+        inicio=pd.Timestamp.now(tz='UTC').floor('h')+pd.Timedelta(hours=1)
+        X,t=get_gfs_forecast(forecast_hours=a.horas+1,cache_path=APP/'gfs_cache.npz')
+        origen='open_meteo_gfs_global'
+    generar_producto(X,t,static,a.models,a.salida,inicio,a.horas,origen,a.umbral)
 
-    tmin, hora_min, helada = alerta_heladas(Y, times)
-    os.makedirs(APP / "salidas", exist_ok=True)
-    ruta = str(APP / "salidas" / "alerta_heladas.png")
-    periodo = f"{a_hora_lima(times[0])} a {a_hora_lima(times[-1])} (hora de Lima)"
-    guardar_mapa(tmin, helada, static, f"Alerta de heladas · {periodo}", ruta)
-
-    print(f"Periodo: {periodo}")
-    print(f"Temperatura mínima en el dominio: {tmin.min():.1f} °C")
-    print(f"Zonas con helada: {100 * helada.mean():.0f}% del territorio")
-    if helada.any():
-        i, j = np.unravel_index(tmin.argmin(), tmin.shape)
-        print(f"Punto más frío: lat {static['wrf_lats'][i]:.2f}, lon {static['wrf_lons'][j]:.2f}, "
-              f"{static['dem'][i, j]:.0f} m, {tmin[i, j]:.1f} °C el {a_hora_lima(hora_min[i, j])}")
-    print("Mapa guardado en", ruta)
-
-
-if __name__ == "__main__":
-    main()
+if __name__=='__main__':main()

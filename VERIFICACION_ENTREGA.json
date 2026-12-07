@@ -1,0 +1,26 @@
+{
+  "team": "OPEN-CODE",
+  "members": [
+    "Grasiani Rosillo Huaman",
+    "Jorge Ruben Rodriguez Sobrino"
+  ],
+  "package_model_resolves_inside_copy": true,
+  "official_data_not_bundled": true,
+  "no_training_data_required_for_ui_or_static": true,
+  "ui_demo_passed_without_data": true,
+  "controlled_tests_passed": 11,
+  "submission_rows": 646800,
+  "full_submission_comparison_max_error": 0.0005156249999913598,
+  "absolute_tolerance": 0.0006,
+  "public_score_user_reported": 0.44521,
+  "model_id": "26c816a52a01be5fc6a702a91deb37175f7b707f120b84a552f6e836993267d2",
+  "notebook": "train/submission_notebook.ipynb",
+  "notebook_source": "CNN + Ridge; original training plus executed added experiments",
+  "fresh_full_notebook_rerun_in_this_packaging": false,
+  "fresh_dependency_installation_tested": false,
+  "repository_publication": "public",
+  "video_pitch": "pending",
+  "official_delivery_form": "pending",
+  "repository_url": "https://github.com/SONUTZ/Clima-Andino-OPEN-CODE",
+  "template_repository": "D4rkPatata/Hackathon-IA-PUCP-2026"
+}
