@@ -89,3 +89,7 @@ Datos y reglas: competencia Hackathon IA PUCP 2026 y documentación oficial entr
 ## Integridad y publicación
 
 El ZIP incluye `submission.csv`; el repositorio Git lo omite por ser un archivo generado. Se puede regenerar con el notebook. Verifica el ZIP extraído con `python VERIFICAR_ENTREGA.py`; en el clon del repositorio usa `python VERIFICAR_ENTREGA.py --sin-submission`. Los hashes corresponden a esta versión de entrega: si reentrenas o modificas archivos, conserva otra versión y vuelve a verificar/promover el modelo antes de usarlo como activo. No basta copiar pesos nuevos sobre los existentes porque el control de integridad los bloqueará.
+
+## Nueva interfaz de exploración
+
+Portada con paisaje andino, fuentes en la barra izquierda y carga de CSV externos. El resumen general incluye gráficos estadísticos y filtros sincronizados con mapas, consultas de ubicación y alertas. Las alertas se descargan como CSV/TXT y pueden compartirse mediante un borrador de WhatsApp. Consulta `FRONTEND.md` para formatos, pasos y límites. Importar un CSV no cambia el modelo activo.

@@ -1,0 +1,9 @@
+{
+  "fecha_peru": "2026-12-06",
+  "tests_passed": 20,
+  "full_csv_rows": 646800,
+  "model_weights_changed": false,
+  "whatsapp_sent_during_tests": false,
+  "visual_review": "Portada observada en Chrome; fuentes, filtros y alertas revisados en navegador y AppTest.",
+  "repository_url": "https://github.com/SONUTZ/Clima-Andino-OPEN-CODE"
+}

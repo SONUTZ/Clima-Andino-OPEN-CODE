@@ -15,7 +15,7 @@ class EnsembleIntegradoTests(unittest.TestCase):
     def test_coincide_con_todo_el_submission(self):
         d=np.load(ROOT/'data/test.npz');t=d['times'].astype(str)
         Y=predecir(d['X'],t)
-        sub=pd.read_csv(ROOT/'submission_mejorado.csv')
+        sub=pd.read_csv(ROOT/'submission.csv')
         parts=sub.id.str.split('_',expand=True)
         idx=parts[0].map({v:i for i,v in enumerate(t)}).to_numpy()
         raw=Y[idx,parts[1].astype(int),parts[2].astype(int)]
@@ -32,7 +32,7 @@ class EnsembleIntegradoTests(unittest.TestCase):
         (ROOT/'outputs/verificacion_ensemble_activo.json').write_text(json.dumps(audit,indent=2),encoding='utf-8')
         self.assertTrue(((Y[...,0]>=0)&(Y[...,0]<=100)).all())
         identity=identidad_modelo()
-        self.assertEqual(hashlib.sha256((ROOT/'submission_mejorado.csv').read_bytes()).hexdigest(),identity['submission_sha256'])
+        self.assertEqual(hashlib.sha256((ROOT/'submission.csv').read_bytes()).hexdigest(),identity['submission_sha256'])
 
     def test_artefacto_alterado_se_rechaza(self):
         original=Path.read_bytes
@@ -61,13 +61,16 @@ class EnsembleIntegradoTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         at=AppTest.from_file(str(ROOT/'app/interfaz.py'),default_timeout=60).run()
         self.assertFalse(at.exception,[e.message for e in at.exception])
+        next(b for b in at.button if b.label=='Ingresar al pronóstico →').click().run()
+        self.assertFalse(at.exception,[e.message for e in at.exception])
         self.assertEqual(len(at.metric),4)
-        at.radio[0].set_value('Demo histórica').run()
+        next(r for r in at.radio if r.label=='Fuente').set_value('Demo histórica').run()
         self.assertFalse(at.exception,[e.message for e in at.exception])
         report=json.loads((ROOT/'app/salidas/demo/resumen.json').read_text(encoding='utf-8'))
-        self.assertEqual(at.metric[1].value,f"{report['celdas_candidatas']} / 2.450")
-        with patch('modelo_activo.identidad_modelo',return_value={'model_id':'otra_version'}):
+        self.assertEqual(at.metric[1].value,f"{report['celdas_candidatas']:,}")
+        with patch('modelo_activo.identidad_modelo',return_value={**identidad_modelo(),'model_id':'otra_version'}):
             blocked=AppTest.from_file(str(ROOT/'app/interfaz.py'),default_timeout=60).run()
+            next(b for b in blocked.button if b.label=='Ingresar al pronóstico →').click().run()
             self.assertFalse(blocked.exception)
             self.assertEqual(len(blocked.metric),0)
             self.assertTrue(any('otra versión' in e.value for e in blocked.error))
