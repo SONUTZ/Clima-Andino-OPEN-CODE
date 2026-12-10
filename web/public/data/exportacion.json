@@ -1,0 +1,22 @@
+{
+  "actual": {
+    "shape": [
+      24,
+      70,
+      35,
+      4
+    ],
+    "sha256": "7234cf44324c7c8c455690b914fbf439628af38b43d05673861f1ad08f837df8",
+    "equal_to_source": true
+  },
+  "demo": {
+    "shape": [
+      24,
+      70,
+      35,
+      4
+    ],
+    "sha256": "97a5c099040f2997d281c6647763bfa1bd156666fd16fc3ea52bf31be8de5098",
+    "equal_to_source": true
+  }
+}

@@ -1,0 +1,8 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(fileURLToPath(new URL('../out/',import.meta.url))),port=Number(process.env.PORT||8515);
+const mime={'.html':'text/html; charset=utf-8','.txt':'text/plain; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.f32':'application/octet-stream','.ico':'image/x-icon'};
+if(!fs.existsSync(path.join(root,'index.html')))throw Error('Primero ejecuta npm run build.');
+http.createServer((req,res)=>{try{if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);return res.end();}const name=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname),resolved=path.resolve(root,'.'+name);if(resolved!==root&&!resolved.startsWith(root+path.sep)){res.writeHead(403);return res.end();}let target=resolved;if(fs.existsSync(target)&&fs.statSync(target).isDirectory())target=path.join(target,'index.html');if(!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('No encontrado');}res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});if(req.method==='HEAD')return res.end();fs.createReadStream(target).pipe(res);}catch{res.writeHead(400);res.end('Solicitud inválida');}}).listen(port,'127.0.0.1',()=>console.log(`Clima Andino: http://127.0.0.1:${port}`));
