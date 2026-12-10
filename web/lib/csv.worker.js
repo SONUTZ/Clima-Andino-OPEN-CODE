@@ -1,0 +1,3 @@
+import Papa from 'papaparse';
+import {createCSVCollector} from './data.mjs';
+self.onmessage=event=>{try{const {buffer,grid,name,score}=event.data,collector=createCSVCollector(grid,name,score);let count=0,failed=null;Papa.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer),{header:true,skipEmptyLines:'greedy',step(result,parser){try{if(result.errors.length)throw Error('CSV inválido: '+result.errors[0].message);collector.add(result.data);count++;if(count%10000===0)self.postMessage({progress:count});}catch(e){failed=e;parser.abort();}}});if(failed)throw failed;const bundle=collector.finish();self.postMessage({bundle},[bundle.values.buffer]);}catch(e){self.postMessage({error:e.message});}};
